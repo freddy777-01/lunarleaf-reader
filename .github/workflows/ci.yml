@@ -3,8 +3,13 @@ name: CI
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'PLAN.md'
   pull_request:
     branches: [main, master]
+  workflow_dispatch:
 
 jobs:
   analyze-and-test:
@@ -15,9 +20,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install SQLite native library for FFI tests
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.44.2'
           channel: stable
           cache: true
 
