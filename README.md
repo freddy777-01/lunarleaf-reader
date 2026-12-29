@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.44+-02569B?logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/Dart-3.12+-0175C2?logo=dart&logoColor=white" alt="Dart" />
   <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS-3DDC84?logo=android&logoColor=white" alt="Platforms" />
+  <img src="https://img.shields.io/badge/License-MIT-D4A359" alt="MIT License" />
   <img src="https://img.shields.io/badge/Storage-Local--First%20SQLite-6B7280" alt="Local-First" />
 </p>
 
@@ -160,3 +161,8 @@ See [PLAN.md](PLAN.md) for the full feature roadmap and implementation checklist
 ## Contributing
 
 Contributions, bug reports, and pull requests are welcome! Please run `flutter analyze` and `flutter test` before opening a PR.
+
+## License
+
+LunarLeaf Reader is open-source software licensed under the [MIT License](LICENSE).
+

@@ -233,14 +233,14 @@ Future<void> _showAppLicenseDialog(BuildContext context) {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '© ${DateTime.now().year} ${AppBrand.fullName}. All rights reserved.',
+            'MIT License · © ${DateTime.now().year} ${AppBrand.fullName}',
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 10),
           Text(
-            '${AppBrand.fullName} is licensed for personal, non-commercial reading use. '
+            '${AppBrand.fullName} is free, open-source software released under the MIT License. '
             'Your books, annotations, bookmarks, and reading statistics remain strictly '
             'yours and are stored locally on your device or in your own connected cloud storage.',
             style: theme.textTheme.bodySmall?.copyWith(
@@ -250,8 +250,7 @@ Future<void> _showAppLicenseDialog(BuildContext context) {
           ),
           const SizedBox(height: 10),
           Text(
-            'This software is provided "as is", without warranty of any kind. '
-            'Redistribution or commercial resale without permission is prohibited.',
+            'This software is provided "as is", without warranty of any kind.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
               height: 1.45,
