@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LunarLeaf Reader — Open-Source Android &amp; iOS E-Book Reader (EPUB, PDF, CBZ, MOBI)</title>
+  <meta
+    name="description"
+    content="LunarLeaf Reader is a free, open-source, local-first Flutter e-book reader for Android and iOS supporting EPUB, PDF, CBZ/CBR, MOBI, AZW3, TXT, FB2, and DOCX with 3D page curl, inline highlights, TTS, and offline backups."
+  />
+  <meta
+    name="keywords"
+    content="LunarLeaf Reader, open source ebook reader, Android EPUB reader, PDF reader, CBZ comic reader, MOBI reader, Flutter ebook app, Moon+ Reader alternative, offline book reader, TTS read aloud"
+  />
+  <link rel="canonical" href="https://freddy777-01.github.io/lunarleaf-reader/" />
+  <link rel="icon" type="image/png" href="assets/lunarleaf_logo_dark.png" />
+
+  <!-- Open Graph / Social Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://freddy777-01.github.io/lunarleaf-reader/" />
+  <meta property="og:title" content="LunarLeaf Reader — Open-Source Cross-Platform E-Book Reader" />
+  <meta
+    property="og:description"
+    content="Calm, customizable, local-first e-book reader for Android & iOS. Supports EPUB, PDF, CBZ, MOBI, TXT, FB2, and DOCX with 3D page curl, inline highlights, TTS, reading stats, and offline backups."
+  />
+  <meta
+    property="og:image"
+    content="https://freddy777-01.github.io/lunarleaf-reader/assets/github_social_preview.jpg"
+  />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="LunarLeaf Reader — Open-Source E-Book Reader" />
+  <meta
+    name="twitter:description"
+    content="Free, local-first Flutter e-book reader supporting EPUB, PDF, CBZ, MOBI, TXT, FB2, and DOCX."
+  />
+  <meta
+    name="twitter:image"
+    content="https://freddy777-01.github.io/lunarleaf-reader/assets/github_social_preview.jpg"
+  />
+
+  <!-- Structured Data for Google Search -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "LunarLeaf Reader",
+      "applicationCategory": "BooksApplication",
+      "operatingSystem": "Android, iOS",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "description": "Free open-source local-first e-book reader supporting EPUB, PDF, CBZ/CBR, MOBI, AZW3, TXT, FB2, HTML, Markdown, and DOCX with 3D page curl, inline highlights, TTS read aloud, reading statistics, and offline backups.",
+      "url": "https://freddy777-01.github.io/lunarleaf-reader/",
+      "downloadUrl": "https://github.com/freddy777-01/lunarleaf-reader/releases/latest",
+      "image": "https://freddy777-01.github.io/lunarleaf-reader/assets/github_social_preview.jpg",
+      "softwareVersion": "1.0.0"
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #171614;
+      --surface: #211f1c;
+      --surface-2: #2a2723;
+      --text: #f3efe6;
+      --muted: #b6afa2;
+      --gold: #d4a359;
+      --gold-soft: rgba(212, 163, 89, 0.16);
+      --sage: #7ca982;
+      --border: rgba(243, 239, 230, 0.11);
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(212, 163, 89, 0.12), transparent 38%),
+        radial-gradient(circle at 82% 18%, rgba(124, 169, 130, 0.10), transparent 36%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--gold);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: -0.01em;
+    }
+    .brand:hover {
+      text-decoration: none;
+    }
+    .brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 0.94rem;
+    }
+    nav a {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    nav a:hover {
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .hero {
+      padding: 68px 0 48px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      border: 1px solid rgba(212, 163, 89, 0.32);
+      color: var(--gold);
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 22px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.1rem, 5vw, 3.4rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      margin-bottom: 18px;
+    }
+
+    .hero p {
+      max-width: 680px;
+      margin: 0 auto 30px;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 42px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 24px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      transition: transform 0.14s ease, opacity 0.14s ease, background 0.14s ease;
+    }
+    .btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: var(--gold);
+      color: #1a1610;
+      box-shadow: 0 8px 24px rgba(212, 163, 89, 0.28);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .banner-wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+    .banner-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .formats {
+      padding: 36px 0 18px;
+      text-align: center;
+    }
+    .formats-label {
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid rgba(212, 163, 89, 0.35);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    section.features {
+      padding: 52px 0 64px;
+    }
+    section.features h2 {
+      text-align: center;
+      font-size: clamp(1.55rem, 3vw, 2.1rem);
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .section-sub {
+      text-align: center;
+      color: var(--muted);
+      max-width: 620px;
+      margin: 0 auto 36px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .card h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+    .card p {
+      font-size: 0.94rem;
+      color: var(--muted);
+    }
+
+    .callout {
+      background: linear-gradient(135deg, rgba(212, 163, 89, 0.12), rgba(124, 169, 130, 0.08));
+      border: 1px solid rgba(212, 163, 89, 0.28);
+      border-radius: var(--radius);
+      padding: 28px;
+      text-align: center;
+      margin-bottom: 64px;
+    }
+    .callout h2 {
+      font-size: 1.4rem;
+      margin-bottom: 8px;
+    }
+    .callout p {
+      color: var(--muted);
+      max-width: 620px;
+      margin: 0 auto 18px;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 40px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    @media (max-width: 640px) {
+      header {
+        flex-direction: column;
+        gap: 12px;
+      }
+      .hero {
+        padding-top: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="brand" href="./">
+        <img src="assets/lunarleaf_logo_dark.png" alt="LunarLeaf Reader Icon" />
+        <span>LunarLeaf Reader</span>
+      </a>
+      <nav>
+        <a href="#features">Features</a>
+        <a href="https://github.com/freddy777-01/lunarleaf-reader/releases">Releases</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="https://github.com/freddy777-01/lunarleaf-reader">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="badge">Open-Source · Android &amp; iOS · Local-First</div>
+        <h1>A Calm, Customizable E-Book Reader Built for Deep Reading</h1>
+        <p>
+          Read EPUB, PDF, CBZ/CBR comics, MOBI, TXT, FB2, and DOCX offline with
+          3D page curl, continuous scroll, inline highlights, Read Aloud TTS,
+          reading stats, and portable backups — with zero ads and zero tracking.
+        </p>
+
+        <div class="cta-row">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/freddy777-01/lunarleaf-reader/releases/latest"
+          >
+            Download Latest APK
+          </a>
+          <a
+            class="btn btn-secondary"
+            href="https://github.com/freddy777-01/lunarleaf-reader"
+          >
+            View Source on GitHub
+          </a>
+        </div>
+
+        <div class="banner-wrap">
+          <img
+            src="assets/github_social_preview.jpg"
+            alt="LunarLeaf Reader preview banner showcasing EPUB, PDF, CBZ, MOBI, TXT, and DOCX support"
+            width="1280"
+            height="640"
+          />
+        </div>
+      </section>
+
+      <section class="formats" aria-label="Supported e-book formats">
+        <div class="formats-label">Supported Formats</div>
+        <div class="pill-row">
+          <span class="pill">EPUB 2 / 3</span>
+          <span class="pill">PDF</span>
+          <span class="pill">CBZ / CBR</span>
+          <span class="pill">MOBI / AZW3</span>
+          <span class="pill">TXT</span>
+          <span class="pill">FB2 / FB2.ZIP</span>
+          <span class="pill">DOCX / ODT</span>
+          <span class="pill">HTML / Markdown / RTF</span>
+        </div>
+      </section>
+
+      <section id="features" class="features">
+        <h2>Everything You Expect in a Pro Reader</h2>
+        <p class="section-sub">
+          Crafted with Flutter and local SQLite storage so your books, notes,
+          and reading habits always belong to you.
+        </p>
+
+        <div class="grid">
+          <article class="card">
+            <h3>Handcrafted Shelf &amp; Quick Read</h3>
+            <p>
+              Choose Studio Shelf, Floating Ledge, Editorial Cards, or Detailed
+              List with custom shelves and tags. Open one-off PDFs or EPUBs in
+              Quick Read mode without cluttering your library or stats.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>3D Page Curl &amp; Continuous Scroll</h3>
+            <p>
+              Switch between paginated reading (6 turn animations + dual-page
+              landscape spread) and smooth vertical scrolling with elastic
+              chapter transitions and the Lunar Lumina edge dimmer dock.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Inline Highlights &amp; Dictionaries</h3>
+            <p>
+              Long-press text across EPUB, PDF, TXT, MOBI, and DOCX for
+              draggable selection handles, 5 highlight colors, dog-ear
+              bookmarks, Quote Cards, and installed Android dictionary lookup.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>PDF Pro &amp; 6× Image Zoom</h3>
+            <p>
+              High-speed PDFium rendering with Reflow mode, smart whitespace
+              auto-crop, Dark/AMOLED/Sepia eye-care filters, TOC detection, and
+              long-press 6× pinch zoom on illustrations and comic pages.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Read Aloud (TTS) &amp; Auto-Scroll</h3>
+            <p>
+              Hands-free listening with live sentence highlighting, sleep timer,
+              shake-to-speak, custom pronunciation rules, and 5 auto-scroll
+              modes including Rolling Blind and Pixel-Smooth.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Stats, Privacy Vault &amp; Backups</h3>
+            <p>
+              Track daily streaks, WPM, and calendar heatmaps. Lock private
+              books with PIN or Biometrics, transfer books over Wi-Fi, browse
+              OPDS catalogs, sync to your own cloud, or export offline
+              <code>.llbackup</code> archives.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="callout">
+        <h2>Private by Design. Free &amp; Open Source.</h2>
+        <p>
+          No accounts required, no ads, and no telemetry. Download releases
+          directly from GitHub or track automatic updates with Obtainium.
+        </p>
+        <div class="cta-row" style="margin-bottom: 0;">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/freddy777-01/lunarleaf-reader/releases"
+          >
+            Browse Releases
+          </a>
+          <a class="btn btn-secondary" href="privacy.html">
+            Read Privacy Policy
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>© LunarLeaf Reader · Built with Flutter</span>
+      <div class="footer-links">
+        <a href="https://github.com/freddy777-01/lunarleaf-reader">GitHub</a>
+        <a href="https://github.com/freddy777-01/lunarleaf-reader/releases">Releases</a>
+        <a href="https://github.com/freddy777-01/lunarleaf-reader/issues">Report an Issue</a>
+        <a href="privacy.html">Privacy Policy</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

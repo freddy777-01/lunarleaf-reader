@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — LunarLeaf Reader</title>
+  <meta
+    name="description"
+    content="Privacy Policy for LunarLeaf Reader. Local-first e-book reader with zero ads, zero telemetry, and user-controlled optional cloud sync."
+  />
+  <link rel="canonical" href="https://freddy777-01.github.io/lunarleaf-reader/privacy.html" />
+  <link rel="icon" type="image/png" href="assets/lunarleaf_logo_dark.png" />
+  <style>
+    :root {
+      --bg: #171614;
+      --surface: #211f1c;
+      --text: #f3efe6;
+      --muted: #b6afa2;
+      --gold: #d4a359;
+      --border: rgba(243, 239, 230, 0.11);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    a { color: var(--gold); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 780px; margin: 0 auto; padding: 28px 22px 64px; }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 800;
+    }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    h1 { font-size: 2rem; margin-bottom: 6px; }
+    .updated { color: var(--muted); font-size: 0.9rem; margin-bottom: 28px; }
+    h2 { font-size: 1.2rem; margin: 28px 0 10px; color: var(--gold); }
+    p, li { color: var(--muted); font-size: 0.98rem; margin-bottom: 12px; }
+    ul { padding-left: 22px; margin-bottom: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      margin-bottom: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="brand" href="./">
+        <img src="assets/lunarleaf_logo_dark.png" alt="LunarLeaf Reader" />
+        <span>LunarLeaf Reader</span>
+      </a>
+      <a href="./">← Back to Home</a>
+    </header>
+
+    <h1>Privacy Policy</h1>
+    <p class="updated">Effective Date: December 2026</p>
+
+    <div class="card">
+      <p style="margin-bottom: 0; color: var(--text);">
+        <strong>Summary:</strong> LunarLeaf Reader is a local-first, open-source e-book reader.
+        We do not collect, sell, track, or store your personal data, books, highlights, or
+        reading habits on any developer server.
+      </p>
+    </div>
+
+    <h2>1. Local Data Storage</h2>
+    <p>
+      All library metadata, imported book paths, reading progress, shelves, tags, bookmarks,
+      highlights, custom themes, reading statistics, and preferences are stored locally in an
+      SQLite database on your own device.
+    </p>
+
+    <h2>2. Optional Cloud Sync (Google Drive, Dropbox, WebDAV)</h2>
+    <p>
+      Cloud sync is completely optional and disabled until you explicitly connect an account.
+      When you connect your own cloud storage:
+    </p>
+    <ul>
+      <li>
+        <strong>Google Drive:</strong> LunarLeaf Reader requests only the least-privilege
+        <code>drive.file</code> scope so the app can read and write only its own sync snapshot
+        and files created through the app. Authentication tokens are stored locally on your
+        device and communicate directly with Google APIs.
+      </li>
+      <li>
+        <strong>Dropbox &amp; WebDAV:</strong> Sync data is transmitted directly between your
+        device and your chosen Dropbox or WebDAV server using OAuth 2.0 PKCE or your server
+        credentials.
+      </li>
+      <li>
+        The developer of LunarLeaf Reader never receives, inspects, or has access to your
+        cloud credentials or synced files.
+      </li>
+    </ul>
+
+    <h2>3. Optional Online Features</h2>
+    <ul>
+      <li>
+        <strong>Dictionary &amp; Web Lookup:</strong> Triggered only when you tap a word and
+        choose to look it up online or in an installed dictionary app.
+      </li>
+      <li>
+        <strong>OPDS Net Library:</strong> Connects directly to the catalog URL you select
+        (such as Project Gutenberg, Standard Ebooks, or your own Calibre server).
+      </li>
+      <li>
+        <strong>Wi-Fi Transfer:</strong> Runs a temporary local HTTP server strictly on your
+        local Wi-Fi network only while you have it turned on.
+      </li>
+    </ul>
+
+    <h2>4. No Ads, Analytics, or Third-Party Tracking</h2>
+    <p>
+      LunarLeaf Reader contains no advertising SDKs, no behavioral analytics, and no crash
+      telemetry sent to external servers.
+    </p>
+
+    <h2>5. Contact &amp; Source Code</h2>
+    <p>
+      LunarLeaf Reader is open source. You can inspect the complete source code or report
+      privacy questions on
+      <a href="https://github.com/freddy777-01/lunarleaf-reader">GitHub</a>.
+    </p>
+  </div>
+</body>
+</html>

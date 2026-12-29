@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://freddy777-01.github.io/lunarleaf-reader/sitemap.xml

@@ -15,6 +15,12 @@
   <img src="https://img.shields.io/badge/Storage-Local--First%20SQLite-6B7280" alt="Local-First" />
 </p>
 
+<p align="center">
+  <a href="https://freddy777-01.github.io/lunarleaf-reader/">Website</a> ·
+  <a href="https://github.com/freddy777-01/lunarleaf-reader/releases">Download APK</a> ·
+  <a href="https://freddy777-01.github.io/lunarleaf-reader/privacy.html">Privacy Policy</a>
+</p>
+
 ---
 
 ## Overview
