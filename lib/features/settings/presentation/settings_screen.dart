@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_brand.dart';
 import '../../../core/database/database.dart';
 import '../../../core/models/reader_theme_preset.dart';
+import '../../../core/services/app_update_service.dart';
 import '../../../core/services/home_widget_sync_service.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/lunarleaf_logo.dart';
@@ -20,6 +21,7 @@ import '../../reader/services/quick_read_service.dart';
 import '../../sync/presentation/backup_restore_sheet.dart';
 import '../../sync/presentation/cloud_sync_panel.dart';
 import '../../sync/presentation/wifi_transfer_panel.dart';
+import 'widgets/app_update_dialog.dart';
 import 'widgets/visual_color_creator_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -344,6 +346,11 @@ class SettingsScreen extends StatelessWidget {
 
         // App Tour Replay & Starter Guide Book section
         _OnboardingGuideSection(libraryController: libraryController),
+
+        const SizedBox(height: 24),
+
+        // App Updates (Dual GitHub Direct / App Store channel)
+        const _AppUpdatesSection(),
       ],
     );
   }
@@ -1387,6 +1394,101 @@ class _OnboardingGuideSection extends StatelessWidget {
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _restoreStarterBook(context),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AppUpdatesSection extends StatefulWidget {
+  const _AppUpdatesSection();
+
+  @override
+  State<_AppUpdatesSection> createState() => _AppUpdatesSectionState();
+}
+
+class _AppUpdatesSectionState extends State<_AppUpdatesSection> {
+  AppDistribution _distribution =
+      AppUpdateService.resolveCompileTimeDistribution();
+  bool _autoCheck =
+      AppUpdateService.resolveCompileTimeDistribution() == AppDistribution.github;
+  bool _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loaded) {
+      _loaded = true;
+      _loadSettings();
+    }
+  }
+
+  Future<void> _loadSettings() async {
+    final db = AppDatabaseScope.maybeOf(context);
+    final service = AppUpdateService();
+    try {
+      final dist = await service.resolveDistribution();
+      final auto = await AppUpdateService.getAutoCheckEnabled(
+        db,
+        distribution: dist,
+      );
+      if (!mounted) return;
+      setState(() {
+        _distribution = dist;
+        _autoCheck = auto;
+      });
+    } finally {
+      service.dispose();
+    }
+  }
+
+  Future<void> _setAutoCheck(bool value) async {
+    setState(() => _autoCheck = value);
+    final db = AppDatabaseScope.maybeOf(context);
+    await AppUpdateService.setAutoCheckEnabled(db, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isGithub = _distribution == AppDistribution.github;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionHeader(
+          title: 'App Updates',
+          subtitle: 'Check GitHub Releases for new LunarLeaf Reader versions',
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                key: const ValueKey('settings_check_updates_tile'),
+                leading: const Icon(Icons.system_update_alt_rounded),
+                title: const Text('Check for Updates'),
+                subtitle: Text(
+                  isGithub
+                      ? 'v${AppBrand.version} · GitHub Direct (in-app SHA-256 verified APK installer)'
+                      : 'v${AppBrand.version} · App Store build (updates via your store or GitHub Releases)',
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => checkAndPresentAppUpdate(context),
+              ),
+              const Divider(height: 1, indent: 56),
+              SwitchListTile(
+                key: const ValueKey('settings_auto_check_updates_switch'),
+                secondary: const Icon(Icons.update_rounded),
+                title: const Text('Auto-check for updates on launch'),
+                subtitle: Text(
+                  _autoCheck
+                      ? 'Silently checks GitHub Releases once per day when opening the app.'
+                      : 'Off · Check manually anytime from Settings or About.',
+                ),
+                value: _autoCheck,
+                onChanged: _setAutoCheck,
               ),
             ],
           ),

@@ -90,11 +90,14 @@ cp env/oauth.example.json env/oauth.local.json
 Fill in your own `GOOGLE_SERVER_CLIENT_ID` and/or `DROPBOX_APP_KEY` in `env/oauth.local.json` (git-ignored) and pass it via `--dart-define-from-file`:
 
 ```bash
-# Run on connected device / emulator
+# Run on connected device / emulator (uses default github flavor)
 flutter run --dart-define-from-file=env/oauth.local.json
 
-# Build release APK
-flutter build apk --release --dart-define-from-file=env/oauth.local.json
+# Build GitHub Direct release APK (includes SHA-256 verified in-app updater)
+flutter build apk --release --flavor github --dart-define=APP_DISTRIBUTION=github --dart-define-from-file=env/oauth.local.json
+
+# Build App Store release APK (Uptodown / Play Store — excludes REQUEST_INSTALL_PACKAGES)
+flutter build apk --release --flavor store --dart-define=APP_DISTRIBUTION=store --dart-define-from-file=env/oauth.local.json
 ```
 
 *(Without OAuth keys, simply run `flutter run` or `flutter build apk --release` directly.)*
@@ -112,7 +115,7 @@ flutter test
 This repository includes ready-to-use GitHub Actions workflows:
 
 - **CI (`.github/workflows/ci.yml`):** Automatically runs `flutter analyze` and `flutter test` on every push and pull request.
-- **Release (`.github/workflows/release.yml`):** Automatically builds signed Android APKs (universal + split `arm64-v8a` / `armeabi-v7a` / `x86_64`) with SHA-256 checksums and publishes them to **GitHub Releases** whenever you push a version tag:
+- **Release (`.github/workflows/release.yml`):** Automatically builds signed dual-channel Android APKs (**GitHub Direct** universal + split `arm64-v8a` / `armeabi-v7a` / `x86_64` with built-in SHA-256 auto-updater, plus **App Store** store-safe universal + `arm64-v8a` APKs without `REQUEST_INSTALL_PACKAGES`) along with `SHA256SUMS.txt` and publishes them to **GitHub Releases** whenever you push a version tag:
   ```bash
   git tag v1.0.0
   git push origin v1.0.0

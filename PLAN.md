@@ -159,6 +159,7 @@ A full-featured, cross-platform (Android & iOS) mobile e-book reader built with 
 
 A running backlog of UX refinements and quality-of-life upgrades to ship across `v1.1+` updates.
 
+- [x] **Dual-Flavor (`github` + `store`) Built-In App Updater** — Separate `github` (self-updating APK with `REQUEST_INSTALL_PACKAGES`, ABI matching, `SHA256SUMS.txt` verification, streaming download progress, and 1-tap `FileProvider` installer) and `store` (store-safe Uptodown/Play Store APK with zero install-packages permission) flavors sharing the same app ID and signing key, with daily auto-check, Skip Version, About/Settings triggers, and automated dual-APK GitHub Actions releases
 - [ ] **Re-Read Tracking & Completion History** — Add a `read_count` counter and completion history log per book, plus a **"Read Again"** action in Book Details that starts a fresh pass from 0% without losing previous completions (keeps the book counted in "Books Finished", displays a `Re-reading · Finished N×` badge, and syncs across `.llbackup` & Cloud Sync)
 - [ ] **Direct "Add / Manage Books" Inside Custom Shelves** — Expose a persistent **Add Books** button while viewing any non-empty custom shelf (and in the shelf chip long-press menu) to open the cover-equipped **"Books in `<Shelf>`"** picker anytime, plus automatically offer/assign newly imported files into the currently open shelf
 

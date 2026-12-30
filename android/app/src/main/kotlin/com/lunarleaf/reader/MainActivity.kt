@@ -23,6 +23,7 @@ import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -38,6 +39,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     private val biometricChannelName = "com.lunarleaf/biometrics"
     private val externalFileChannelName = "com.lunarleaf/external_file"
     private val homeWidgetChannelName = "com.lunarleaf/home_widgets"
+    private val appUpdaterChannelName = "com.lunarleaf/app_updater"
     private val legacyStorageRequestCode = 9401
 
     private var methodChannel: MethodChannel? = null
@@ -174,6 +176,20 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, appUpdaterChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getDeviceInfo" -> result.success(getAppUpdaterDeviceInfo())
+                    "openUnknownSourcesSettings" -> result.success(openUnknownSourcesSettings())
+                    "installApk" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val filePath = (args?.get("filePath") as? String)?.trim() ?: ""
+                        result.success(installDownloadedApk(filePath))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         handleIncomingIntent(intent)
     }
@@ -589,5 +605,114 @@ class MainActivity : FlutterActivity(), SensorEventListener {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getAppUpdaterDeviceInfo(): Map<String, Any?> {
+        val pkgInfo = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+                )
+            } else {
+                packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        val requestedPerms = pkgInfo?.requestedPermissions?.toSet() ?: emptySet()
+        val hasInstallPermissionDeclared =
+            requestedPerms.contains(Manifest.permission.REQUEST_INSTALL_PACKAGES)
+
+        val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            hasInstallPermissionDeclared && packageManager.canRequestPackageInstalls()
+        } else {
+            hasInstallPermissionDeclared
+        }
+
+        val versionCodeLong = if (pkgInfo != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pkgInfo.longVersionCode
+            } else {
+                pkgInfo.versionCode.toLong()
+            }
+        } else {
+            1L
+        }
+
+        return mapOf(
+            "supportedAbis" to Build.SUPPORTED_ABIS.toList(),
+            "versionName" to (pkgInfo?.versionName ?: "1.0.0"),
+            "versionCode" to versionCodeLong,
+            "hasInstallPermissionDeclared" to hasInstallPermissionDeclared,
+            "canRequestPackageInstalls" to canInstall,
+        )
+    }
+
+    private fun openUnknownSourcesSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        return try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName")
+            )
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun installDownloadedApk(filePath: String): String {
+        if (filePath.isBlank()) return "invalid_file"
+        val apkFile = File(filePath)
+        val updatesRoot = File(cacheDir, "apk_updates")
+        val canonicalRoot = try {
+            updatesRoot.canonicalPath
+        } catch (_: Exception) {
+            return "invalid_file"
+        }
+        val canonicalApk = try {
+            apkFile.canonicalPath
+        } catch (_: Exception) {
+            return "invalid_file"
+        }
+        if (!apkFile.exists() ||
+            !apkFile.name.lowercase().endsWith(".apk") ||
+            !canonicalApk.startsWith(canonicalRoot + File.separator)
+        ) {
+            return "invalid_file"
+        }
+
+        val info = getAppUpdaterDeviceInfo()
+        val declared = info["hasInstallPermissionDeclared"] == true
+        if (!declared) {
+            return "unsupported_flavor"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            return "needs_permission"
+        }
+
+        return try {
+            val contentUri = FileProvider.getUriForFile(
+                this,
+                "$packageName.apk_updater.fileprovider",
+                apkFile
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+            "launched"
+        } catch (_: Exception) {
+            "install_failed"
+        }
     }
 }

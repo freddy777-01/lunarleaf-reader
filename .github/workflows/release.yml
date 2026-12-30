@@ -82,11 +82,15 @@ jobs:
             echo "No ANDROID_KEYSTORE_BASE64 secret set; building with fallback debug signing."
           fi
 
-      - name: Build universal release APK
-        run: flutter build apk --release --dart-define-from-file=env/oauth.local.json
+      - name: Build GitHub Direct release APKs (universal + split ABI, in-app auto-updater)
+        run: |
+          flutter build apk --release --flavor github --dart-define=APP_DISTRIBUTION=github --dart-define-from-file=env/oauth.local.json
+          flutter build apk --release --flavor github --split-per-abi --dart-define=APP_DISTRIBUTION=github --dart-define-from-file=env/oauth.local.json
 
-      - name: Build per-ABI split release APKs
-        run: flutter build apk --release --split-per-abi --dart-define-from-file=env/oauth.local.json
+      - name: Build App Store release APKs (store-safe, no REQUEST_INSTALL_PACKAGES)
+        run: |
+          flutter build apk --release --flavor store --dart-define=APP_DISTRIBUTION=store --dart-define-from-file=env/oauth.local.json
+          flutter build apk --release --flavor store --split-per-abi --dart-define=APP_DISTRIBUTION=store --dart-define-from-file=env/oauth.local.json
 
       - name: Collect release artifacts & SHA-256 checksums
         id: artifacts
@@ -97,10 +101,14 @@ jobs:
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           mkdir -p release_assets
-          cp build/app/outputs/flutter-apk/app-release.apk "release_assets/LunarLeaf-Reader-${TAG}-universal.apk"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "release_assets/LunarLeaf-Reader-${TAG}-arm64-v8a.apk"
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "release_assets/LunarLeaf-Reader-${TAG}-armeabi-v7a.apk"
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "release_assets/LunarLeaf-Reader-${TAG}-x86_64.apk"
+          # GitHub Direct (self-updating) APKs
+          cp build/app/outputs/flutter-apk/app-github-release.apk "release_assets/LunarLeaf-Reader-${TAG}-universal.apk"
+          cp build/app/outputs/flutter-apk/app-github-arm64-v8a-release.apk "release_assets/LunarLeaf-Reader-${TAG}-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-github-armeabi-v7a-release.apk "release_assets/LunarLeaf-Reader-${TAG}-armeabi-v7a.apk"
+          cp build/app/outputs/flutter-apk/app-github-x86_64-release.apk "release_assets/LunarLeaf-Reader-${TAG}-x86_64.apk"
+          # App Store (Uptodown / Play Store / Galaxy Store) APKs
+          cp build/app/outputs/flutter-apk/app-store-release.apk "release_assets/LunarLeaf-Reader-${TAG}-store-universal.apk"
+          cp build/app/outputs/flutter-apk/app-store-arm64-v8a-release.apk "release_assets/LunarLeaf-Reader-${TAG}-store-arm64-v8a.apk"
           (cd release_assets && sha256sum *.apk > SHA256SUMS.txt)
 
       - name: Publish GitHub Release

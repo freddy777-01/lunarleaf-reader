@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/constants/app_brand.dart';
 import '../../../core/database/database.dart';
+import '../../../core/services/app_update_service.dart';
 import '../../../core/services/external_file_open_service.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/lunarleaf_logo.dart';
@@ -21,6 +22,7 @@ import '../../privacy/presentation/private_shelf_screen.dart';
 import '../../reader/presentation/reader_launcher.dart';
 import '../../reader/services/quick_read_service.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../../settings/presentation/widgets/app_update_dialog.dart';
 import '../../stats/presentation/stats_screen.dart';
 import 'widgets/about_app_sheet.dart';
 
@@ -110,11 +112,31 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
     final db = AppDatabaseScope.maybeOf(context);
     final onboarding = OnboardingService(db);
-    if (await onboarding.hasSeenAppTour() || !mounted) return;
+    if (!await onboarding.hasSeenAppTour() && mounted) {
+      await onboarding.markAppTourSeen();
+      if (!mounted) return;
+      await AppTourScreen.show(context, isReplay: false);
+      return;
+    }
 
-    await onboarding.markAppTourSeen();
+    // Silent daily update check on subsequent launches (skips in tests).
     if (!mounted) return;
-    await AppTourScreen.show(context, isReplay: false);
+    final updater = AppUpdateService();
+    try {
+      final result = await updater.checkForUpdateAutomatically(db);
+      if (result != null && result.updateAvailable && mounted) {
+        await showAppUpdateDialog(
+          context,
+          result: result,
+          service: updater,
+          disposeServiceOnClose: true,
+        );
+        return;
+      }
+    } catch (_) {
+      // Never interrupt launch when offline or GitHub is unreachable.
+    }
+    updater.dispose();
   }
 
   @override

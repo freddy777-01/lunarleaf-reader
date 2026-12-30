@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_brand.dart';
+import '../../../../core/services/app_update_service.dart';
 import '../../../../core/widgets/lunarleaf_logo.dart';
+import '../../../settings/presentation/widgets/app_update_dialog.dart';
 
 /// Polished Material 3 About sheet for LunarLeaf Reader.
 Future<void> showAboutLunarLeafSheet(BuildContext context) {
@@ -83,7 +85,8 @@ class _AboutLunarLeafSheet extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'Cross-Platform Reader',
+                              AppUpdateService.resolveCompileTimeDistribution()
+                                  .label,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -168,6 +171,13 @@ class _AboutLunarLeafSheet extends StatelessWidget {
               ),
 
               const SizedBox(height: 18),
+              OutlinedButton.icon(
+                key: const ValueKey('about_check_updates_button'),
+                onPressed: () => checkAndPresentAppUpdate(context),
+                icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+                label: const Text('Check for Updates'),
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(

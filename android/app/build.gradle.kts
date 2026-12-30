@@ -32,6 +32,17 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            isDefault = true
+        }
+        create("store") {
+            dimension = "distribution"
+        }
+    }
+
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
