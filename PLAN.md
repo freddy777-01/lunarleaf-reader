@@ -152,3 +152,12 @@ A full-featured, cross-platform (Android & iOS) mobile e-book reader built with 
 - [ ] **Firebase Auth (Email & Password)** — Cross-store, Google-Play-Services-free user accounts for syncing metadata across Android (any store) and iOS
 - [ ] **Client-Side Zero-Knowledge E2EE (`PBKDF2 / Argon2id` + `AES-256-GCM`)** — Derive encryption keys strictly on-device from a user Sync Passphrase / Recovery Key (cached in Android Keystore / iOS Keychain) and compress + encrypt snapshots locally before upload so neither the server nor admins can read user data
 - [ ] **Chunked Encrypted Firestore Sync** — Store opaque gzipped+encrypted metadata blobs (`progress_shelves`, `annotations`, `stats`) under strict `request.auth.uid == uid` Firestore Security Rules and merge seamlessly via `CloudSyncService`
+
+---
+
+## Feature Improvement Plan *(Post-v1.0 Enhancements)*
+
+A running backlog of UX refinements and quality-of-life upgrades to ship across `v1.1+` updates.
+
+- [ ] **Re-Read Tracking & Completion History** — Add a `read_count` counter and completion history log per book, plus a **"Read Again"** action in Book Details that starts a fresh pass from 0% without losing previous completions (keeps the book counted in "Books Finished", displays a `Re-reading · Finished N×` badge, and syncs across `.llbackup` & Cloud Sync)
+
