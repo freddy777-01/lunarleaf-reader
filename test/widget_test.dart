@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile_book_reader/app/app.dart';
+import 'package:mobile_book_reader/core/constants/app_brand.dart';
 
 void main() {
   testWidgets('LunarLeaf Reader renders home shell navigation and About sheet', (
@@ -27,7 +28,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('about_app_button')));
     await tester.pumpAndSettle();
     expect(find.text('Supported Formats'), findsOneWidget);
-    expect(find.text('v1.0.0'), findsOneWidget);
+    expect(find.text('v${AppBrand.version}'), findsOneWidget);
+    expect(find.byKey(const ValueKey('about_check_updates_button')), findsOneWidget);
     expect(find.byKey(const ValueKey('about_licenses_button')), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const ValueKey('about_licenses_button')));
