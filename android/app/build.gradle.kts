@@ -30,6 +30,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "LunarLeaf"
     }
 
     flavorDimensions += "distribution"
@@ -55,7 +56,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep Android Studio debug runs side-by-side with the installed
+            // release app so clicking Run never overwrites your personal copy.
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "LunarLeaf Dev"
+        }
         release {
+            manifestPlaceholders["appLabel"] = "LunarLeaf"
             // Uses android/key.properties when available (local release or CI Secrets);
             // falls back to debug signing so contributors can build locally out of the box.
             signingConfig = if (hasReleaseKeystore) {
