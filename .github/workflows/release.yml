@@ -100,16 +100,35 @@ jobs:
             TAG="${{ github.event.inputs.tag_name }}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          ls -la build/app/outputs/flutter-apk/
           mkdir -p release_assets
+
+          copy_split_apk() {
+            local flavor="$1"
+            local abi="$2"
+            local dest="$3"
+            if [ -f "build/app/outputs/flutter-apk/app-${abi}-${flavor}-release.apk" ]; then
+              cp "build/app/outputs/flutter-apk/app-${abi}-${flavor}-release.apk" "$dest"
+            elif [ -f "build/app/outputs/flutter-apk/app-${flavor}-${abi}-release.apk" ]; then
+              cp "build/app/outputs/flutter-apk/app-${flavor}-${abi}-release.apk" "$dest"
+            else
+              echo "ERROR: Missing split APK for flavor=${flavor}, abi=${abi}" >&2
+              exit 1
+            fi
+          }
+
           # GitHub Direct (self-updating) APKs
           cp build/app/outputs/flutter-apk/app-github-release.apk "release_assets/LunarLeaf-Reader-${TAG}-universal.apk"
-          cp build/app/outputs/flutter-apk/app-github-arm64-v8a-release.apk "release_assets/LunarLeaf-Reader-${TAG}-arm64-v8a.apk"
-          cp build/app/outputs/flutter-apk/app-github-armeabi-v7a-release.apk "release_assets/LunarLeaf-Reader-${TAG}-armeabi-v7a.apk"
-          cp build/app/outputs/flutter-apk/app-github-x86_64-release.apk "release_assets/LunarLeaf-Reader-${TAG}-x86_64.apk"
+          copy_split_apk github arm64-v8a "release_assets/LunarLeaf-Reader-${TAG}-arm64-v8a.apk"
+          copy_split_apk github armeabi-v7a "release_assets/LunarLeaf-Reader-${TAG}-armeabi-v7a.apk"
+          copy_split_apk github x86_64 "release_assets/LunarLeaf-Reader-${TAG}-x86_64.apk"
+
           # App Store (Uptodown / Play Store / Galaxy Store) APKs
           cp build/app/outputs/flutter-apk/app-store-release.apk "release_assets/LunarLeaf-Reader-${TAG}-store-universal.apk"
-          cp build/app/outputs/flutter-apk/app-store-arm64-v8a-release.apk "release_assets/LunarLeaf-Reader-${TAG}-store-arm64-v8a.apk"
+          copy_split_apk store arm64-v8a "release_assets/LunarLeaf-Reader-${TAG}-store-arm64-v8a.apk"
+
           (cd release_assets && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh release_assets/
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
