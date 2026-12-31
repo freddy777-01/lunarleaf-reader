@@ -48,10 +48,17 @@ class PdfReaderScreen extends StatefulWidget {
     super.key,
     required this.book,
     this.isQuickRead = false,
+    this.pdfViewerOverride,
   });
 
   final Book book;
   final bool isQuickRead;
+
+  /// Optional test double replacing the native PDFium [PdfViewer.file] widget
+  /// while keeping all outer wrappers (`ColorFiltered`, `ClipRect`,
+  /// `Transform.scale`, `IndexedStack`) identical to production.
+  @visibleForTesting
+  final Widget? pdfViewerOverride;
 
   @override
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
@@ -93,7 +100,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   Offset? _activeHandleDragPos;
 
   int _currentPage = 1;
+  int _initialPageNumber = 1;
   int _totalPages = 0;
+  bool _viewerReady = false;
   bool _showControls = true;
   bool _showGestureGuide = false;
   bool _showSearchBar = false;
@@ -115,6 +124,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     _book = widget.book;
     _isQuickRead = widget.isQuickRead;
     _currentPage = _book.currentPage > 0 ? _book.currentPage : 1;
+    _initialPageNumber = _currentPage;
+    _totalPages = _book.totalPages > 0 ? _book.totalPages : 0;
     _sessionTracker = ReadingSessionTracker(bookId: _book.id);
     _ttsController = ReaderTtsController();
     _ttsController.onRequestNextPageSentences = _advancePageForTts;
@@ -910,9 +921,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         bookmarks: _bookmarks,
         highlights: _highlights,
         onJumpToLocation: (_, pageNum) {
-          if (pageNum >= 1) {
-            _jumpToPage(pageNum);
-          }
+          _jumpToPage(pageNum > 0 ? pageNum : 1);
         },
         onRenameBookmark: (updated) async {
           await db?.annotations.upsertBookmark(updated);
@@ -1047,18 +1056,26 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     _textSearcher?.dispose();
     _textSearcher = PdfTextSearcher(controller)..addListener(_onSearchUpdate);
 
+    final targetPage = _currentPage.clamp(1, document.pages.length);
+    if (targetPage > 1) {
+      await controller.goToPage(
+        pageNumber: targetPage,
+        anchor: PdfPageAnchor.top,
+        duration: Duration.zero,
+      );
+    }
+    _viewerReady = true;
+
     final tocResult = await PdfTocDetector.detectOutline(document);
     if (!mounted) return;
     setState(() {
+      _currentPage = targetPage;
       _totalPages = document.pages.length;
       _outline = tocResult.nodes;
       _outlineAutoDetected = tocResult.isAutoDetected;
     });
 
-    if (_currentPage > 1 && _currentPage <= document.pages.length) {
-      await controller.goToPage(pageNumber: _currentPage);
-    }
-    await _persistProgress(_currentPage, document.pages.length);
+    await _persistProgress(targetPage, document.pages.length);
     await _extractPage1CoverIfMissing(document);
   }
 
@@ -1140,6 +1157,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     setState(() => _reflowMode = next);
     if (next) {
       await _loadReflowTextForPage(_currentPage);
+    } else if (_controller.isReady && _currentPage >= 1) {
+      await _controller.goToPage(
+        pageNumber: _currentPage,
+        anchor: PdfPageAnchor.top,
+      );
     }
   }
 
@@ -1345,7 +1367,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (_controller.isReady) {
       var navigated = false;
       try {
-        navigated = await _controller.goToDest(targetDest);
+        navigated = await _controller.goToDest(
+          targetDest,
+          duration: Duration.zero,
+        );
       } catch (_) {
         navigated = false;
       }
@@ -1353,6 +1378,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         await _controller.goToPage(
           pageNumber: safePage,
           anchor: PdfPageAnchor.top,
+          duration: Duration.zero,
         );
       }
     }
@@ -1596,6 +1622,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       await _controller.goToPage(
         pageNumber: safe,
         anchor: PdfPageAnchor.top,
+        duration: Duration.zero,
       );
     }
     await _persistProgress(safe, _totalPages);
@@ -1608,10 +1635,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final vScale = (1.0 / (1.0 - crop.top - crop.bottom).clamp(0.4, 1.0));
     final cropScale = hScale > vScale ? hScale : vScale;
 
-    Widget viewer = PdfViewer.file(
-      widget.book.filePath,
-      controller: _controller,
-      params: PdfViewerParams(
+    final viewer = widget.pdfViewerOverride ??
+        PdfViewer.file(
+          widget.book.filePath,
+          controller: _controller,
+          initialPageNumber: _initialPageNumber,
+          params: PdfViewerParams(
         // Keep text selection opt-in so Flutter's SelectionArea never hijacks
         // vertical scroll / pan gestures from InteractiveViewer.
         enableTextSelection: _textSelectionMode,
@@ -1624,7 +1653,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           _onViewerReady(document, controller);
         },
         onPageChanged: (pageNumber) {
-          if (pageNumber == null) return;
+          if (pageNumber == null || !_viewerReady) return;
           if (pageNumber != _currentPage) {
             _sessionTracker.recordPageTurn(wordsOnPage: 260);
           }
@@ -1771,24 +1800,31 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       ),
     );
 
-    if (_proState.crop.isActive) {
-      final alignX = (crop.left - crop.right).clamp(-0.6, 0.6);
-      final alignY = (crop.top - crop.bottom).clamp(-0.6, 0.6);
-      viewer = ClipRect(
+    // Always keep the exact same widget tree depth around PdfViewer so toggling
+    // Day/Night color filters or Margin Crop NEVER unmounts PdfViewer or detaches
+    // `_controller` (which previously reset to page 1 and broke page jumping).
+    const identityFilter = ColorFilter.mode(Colors.transparent, BlendMode.dst);
+    final effectiveCropScale =
+        _proState.crop.isActive ? cropScale.clamp(1.0, 2.0) : 1.0;
+    final effectiveAlignX = _proState.crop.isActive
+        ? (crop.left - crop.right).clamp(-0.6, 0.6)
+        : 0.0;
+    final effectiveAlignY = _proState.crop.isActive
+        ? (crop.top - crop.bottom).clamp(-0.6, 0.6)
+        : 0.0;
+
+    return ColorFiltered(
+      key: const ValueKey('pdf_color_filter_wrapper'),
+      colorFilter: _proState.colorMode.colorFilter ?? identityFilter,
+      child: ClipRect(
+        key: const ValueKey('pdf_crop_clip_wrapper'),
         child: Transform.scale(
-          scale: cropScale.clamp(1.0, 2.0),
-          alignment: Alignment(alignX, alignY),
+          scale: effectiveCropScale,
+          alignment: Alignment(effectiveAlignX, effectiveAlignY),
           child: viewer,
         ),
-      );
-    }
-
-    final filter = _proState.colorMode.colorFilter;
-    if (filter != null) {
-      viewer = ColorFiltered(colorFilter: filter, child: viewer);
-    }
-
-    return viewer;
+      ),
+    );
   }
 
   @override
@@ -1872,30 +1908,34 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   else
                     SizedBox(height: topInset),
                   Expanded(
-                    child: _reflowMode
-                        ? GestureDetector(
-                            behavior: HitTestBehavior.translucent,
-                            onTap: () =>
-                                setState(() => _showControls = !_showControls),
-                            child: PdfReflowView(
+                    child: IndexedStack(
+                      index: _reflowMode ? 1 : 0,
+                      children: [
+                        _buildPdfViewer(),
+                        GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onTap: () =>
+                              setState(() => _showControls = !_showControls),
+                          child: PdfReflowView(
+                            pageNumber: _currentPage,
+                            totalPages: _totalPages,
+                            extractedText: _reflowText,
+                            loading: _loadingReflowText,
+                            onPrevPage: _currentPage > 1
+                                ? () => _jumpToPage(_currentPage - 1)
+                                : null,
+                            onNextPage: _currentPage < _totalPages
+                                ? () => _jumpToPage(_currentPage + 1)
+                                : null,
+                            onTextSelected: (txt) => _openTextActionSheet(
                               pageNumber: _currentPage,
-                              totalPages: _totalPages,
-                              extractedText: _reflowText,
-                              loading: _loadingReflowText,
-                              onPrevPage: _currentPage > 1
-                                  ? () => _jumpToPage(_currentPage - 1)
-                                  : null,
-                              onNextPage: _currentPage < _totalPages
-                                  ? () => _jumpToPage(_currentPage + 1)
-                                  : null,
-                              onTextSelected: (txt) => _openTextActionSheet(
-                                pageNumber: _currentPage,
-                                selectedText: txt,
-                                contextText: _reflowText,
-                              ),
+                              selectedText: txt,
+                              contextText: _reflowText,
                             ),
-                          )
-                        : _buildPdfViewer(),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   // Fullscreen bottom mini status bar extending cleanly to bottom edge
                   if (_totalPages > 0)

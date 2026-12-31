@@ -25,6 +25,8 @@ class AnnotationsDrawerSheet extends StatefulWidget {
   final Book book;
   final List<Bookmark> bookmarks;
   final List<Highlight> highlights;
+  /// Callback invoked when the user taps a highlight or bookmark to jump to it.
+  /// Receives `(chapterIndex, pageNumber)` where `pageNumber` is 1-based.
   final void Function(int chapterIndex, int pageNumber) onJumpToLocation;
   final Future<void> Function(Bookmark updated) onRenameBookmark;
   final Future<void> Function(String bookmarkId) onDeleteBookmark;
@@ -270,9 +272,7 @@ class _AnnotationsDrawerSheetState extends State<AnnotationsDrawerSheet> {
                                         Navigator.of(context).pop();
                                         widget.onJumpToLocation(
                                           hl.chapterIndex,
-                                          hl.pageNumber > 0
-                                              ? hl.pageNumber - 1
-                                              : 0,
+                                          hl.pageNumber > 0 ? hl.pageNumber : 1,
                                         );
                                       },
                                       child: Padding(
@@ -462,7 +462,7 @@ class _AnnotationsDrawerSheetState extends State<AnnotationsDrawerSheet> {
                                   Navigator.of(context).pop();
                                   widget.onJumpToLocation(
                                     bm.chapterIndex,
-                                    bm.pageNumber > 0 ? bm.pageNumber - 1 : 0,
+                                    bm.pageNumber > 0 ? bm.pageNumber : 1,
                                   );
                                 },
                               ),

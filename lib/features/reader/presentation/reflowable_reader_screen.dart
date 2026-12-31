@@ -203,6 +203,9 @@ class _ReflowableReaderScreenState extends State<ReflowableReaderScreen> {
   int _pageIndex = 0;
   String? _pendingAnchorId;
   bool _pendingGoToLastPage = false;
+  int? _pendingVerticalScrollToPage;
+  bool _pendingVerticalScrollToEnd = false;
+  int _verticalScrollSyncEpoch = 0;
   bool _suppressScrollPageSync = false;
   bool _turningForward = true;
   bool _lastIsDualPage = false;
@@ -357,6 +360,9 @@ class _ReflowableReaderScreenState extends State<ReflowableReaderScreen> {
         _chapterWordCounts = wordCounts;
         _totalBookWords = totalWords;
         _chapterIndex = clampedChapter;
+        if (_pageIndex > 0) {
+          _pendingVerticalScrollToPage = _pageIndex;
+        }
         _loading = false;
         if (showGuideAfterLoad) {
           _showGestureGuide = true;
@@ -1080,8 +1086,10 @@ class _ReflowableReaderScreenState extends State<ReflowableReaderScreen> {
         book: widget.book,
         bookmarks: _bookmarks,
         highlights: _highlights,
-        onJumpToLocation: (chIdx, pageIdx) =>
-            _jumpToPosition(chIdx, pageIndex: pageIdx),
+        onJumpToLocation: (chIdx, pageNum) => _jumpToPosition(
+          chIdx,
+          pageIndex: pageNum > 0 ? pageNum - 1 : 0,
+        ),
         onRenameBookmark: (updated) async {
           await db?.annotations.upsertBookmark(updated);
           await _reloadAnnotations();
@@ -1405,10 +1413,40 @@ class _ReflowableReaderScreenState extends State<ReflowableReaderScreen> {
     }
   }
 
+  bool _settingsAffectLayout(ReaderSettings prev, ReaderSettings next) {
+    return prev.scrollMode != next.scrollMode ||
+        prev.dualPageInLandscape != next.dualPageInLandscape ||
+        prev.fontFamily != next.fontFamily ||
+        prev.fontSize != next.fontSize ||
+        prev.fontWeightIndex != next.fontWeightIndex ||
+        prev.italic != next.italic ||
+        prev.lineHeight != next.lineHeight ||
+        prev.paragraphSpacing != next.paragraphSpacing ||
+        prev.firstLineIndent != next.firstLineIndent ||
+        prev.letterSpacing != next.letterSpacing ||
+        prev.wordSpacing != next.wordSpacing ||
+        prev.textAlign != next.textAlign ||
+        prev.hyphenation != next.hyphenation ||
+        prev.marginLeft != next.marginLeft ||
+        prev.marginRight != next.marginRight ||
+        prev.marginTop != next.marginTop ||
+        prev.marginBottom != next.marginBottom ||
+        prev.miniBarPosition != next.miniBarPosition;
+  }
+
   Future<void> _updateSettings(ReaderSettings next) async {
+    final layoutChanged = _settingsAffectLayout(_settings, next);
+    final enteredVerticalScroll =
+        _settings.scrollMode != ReaderScrollMode.verticalScroll &&
+            next.scrollMode == ReaderScrollMode.verticalScroll;
     setState(() {
       _settings = next;
-      _paginationCacheKey = null;
+      if (layoutChanged) {
+        _paginationCacheKey = null;
+      }
+      if (enteredVerticalScroll && _pageIndex > 0) {
+        _pendingVerticalScrollToPage = _pageIndex;
+      }
     });
     _applySystemUiPreferences(next);
     final db = AppDatabaseScope.maybeOf(context);
@@ -1609,57 +1647,63 @@ class _ReflowableReaderScreenState extends State<ReflowableReaderScreen> {
       _pageIndex = resolvedPage;
       _pendingAnchorId = nextPendingAnchor;
       _pendingGoToLastPage = goToLastPage;
-    });
-
-    if (_scrollController.hasClients) {
-      _suppressScrollPageSync = true;
-      if (scrollToEnd &&
-          _settings.scrollMode == ReaderScrollMode.verticalScroll) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_scrollController.hasClients) {
-            _suppressScrollPageSync = false;
-            return;
-          }
-          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-          _suppressScrollPageSync = false;
-        });
-      } else if (resolvedPage > 0 &&
-          _settings.scrollMode == ReaderScrollMode.verticalScroll &&
-          _cachedPages.isNotEmpty) {
-        final targetCh = doc.chapters[nextChapter];
-        final sec = _resolveActiveSection(
-          chapter: targetCh,
-          pages: _cachedPages,
-          pageIndex: resolvedPage,
-        );
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_scrollController.hasClients) {
-            _suppressScrollPageSync = false;
-            return;
-          }
-          final maxExt = _scrollController.position.maxScrollExtent;
-          if (sec.totalPages > 1 && maxExt > 0) {
-            final frac = ((resolvedPage - sec.sectionStartPage) /
-                    (sec.totalPages - 1))
-                .clamp(0.0, 1.0);
-            _scrollController.jumpTo(maxExt * frac);
-          } else {
-            _scrollController.jumpTo(0);
-          }
-          _suppressScrollPageSync = false;
-        });
-      } else {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_scrollController.hasClients) {
-            _suppressScrollPageSync = false;
-            return;
-          }
-          _scrollController.jumpTo(0);
-          _suppressScrollPageSync = false;
-        });
+      // Defer vertical scroll positioning until AFTER `build()` computes
+      // fresh pagination and section bounds for `nextChapter`.
+      _pendingVerticalScrollToEnd = scrollToEnd;
+      _pendingVerticalScrollToPage = scrollToEnd ? null : resolvedPage;
+      if (_settings.scrollMode == ReaderScrollMode.verticalScroll) {
+        _suppressScrollPageSync = true;
       }
-    }
+    });
     await _persistProgress();
+  }
+
+  /// Synchronizes [_scrollController] to [targetPage] (or the bottom of the
+  /// section when [scrollToEnd] is true) using a two-pass post-frame settle so
+  /// lazy `ListView.builder` extents stabilize before re-enabling scroll sync.
+  void _scheduleVerticalScrollSync({
+    required int targetPage,
+    required _ActiveSectionInfo sectionInfo,
+    required bool scrollToEnd,
+  }) {
+    final epoch = ++_verticalScrollSyncEpoch;
+    _suppressScrollPageSync = true;
+
+    double computeOffset(double maxExt) {
+      if (maxExt <= 0) return 0.0;
+      if (scrollToEnd) return maxExt;
+      if (sectionInfo.totalPages <= 1) return 0.0;
+      final frac = ((targetPage - sectionInfo.sectionStartPage) /
+              (sectionInfo.totalPages - 1))
+          .clamp(0.0, 1.0);
+      return (maxExt * frac).clamp(0.0, maxExt);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || epoch != _verticalScrollSyncEpoch) return;
+      if (!_scrollController.hasClients) {
+        _suppressScrollPageSync = false;
+        return;
+      }
+      final firstMax = _scrollController.position.maxScrollExtent;
+      final firstTarget = computeOffset(firstMax);
+      _scrollController.jumpTo(firstTarget);
+
+      // Second pass: after ListView.builder lays out blocks around firstTarget,
+      // refine the scroll position to the true settled maxScrollExtent before
+      // unlocking live ScrollUpdateNotification page tracking.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || epoch != _verticalScrollSyncEpoch) return;
+        if (_scrollController.hasClients) {
+          final settledMax = _scrollController.position.maxScrollExtent;
+          final settledTarget = computeOffset(settledMax);
+          if ((settledTarget - _scrollController.offset).abs() > 4.0) {
+            _scrollController.jumpTo(settledTarget);
+          }
+        }
+        _suppressScrollPageSync = false;
+      });
+    });
   }
 
   Future<void> _handleInternalLinkTap(String rawHref) async {
@@ -2324,6 +2368,23 @@ class _ReflowableReaderScreenState extends State<ReflowableReaderScreen> {
                       pageIndex: safePage,
                     );
 
+                    // Synchronize vertical scroll offset AFTER fresh pagination
+                    // & section boundaries are resolved for the active chapter.
+                    if (_settings.scrollMode ==
+                            ReaderScrollMode.verticalScroll &&
+                        (_pendingVerticalScrollToPage != null ||
+                            _pendingVerticalScrollToEnd)) {
+                      final syncToEnd = _pendingVerticalScrollToEnd;
+                      final syncTargetPage = safePage;
+                      _pendingVerticalScrollToPage = null;
+                      _pendingVerticalScrollToEnd = false;
+                      _scheduleVerticalScrollSync(
+                        targetPage: syncTargetPage,
+                        sectionInfo: sectionInfo,
+                        scrollToEnd: syncToEnd,
+                      );
+                    }
+
                     final miniBar = ReaderMiniStatusBar(
                       settings: _settings,
                       textColor: fgColor,
@@ -2391,7 +2452,11 @@ class _ReflowableReaderScreenState extends State<ReflowableReaderScreen> {
                                     },
                                   );
                                 }
-                                if (_suppressScrollPageSync) return false;
+                                if (_suppressScrollPageSync ||
+                                    _pendingVerticalScrollToPage != null ||
+                                    _pendingVerticalScrollToEnd) {
+                                  return false;
+                                }
                                 if (n is ScrollUpdateNotification &&
                                     sectionInfo.totalPages > 1 &&
                                     n.metrics.maxScrollExtent > 0) {
@@ -3225,54 +3290,17 @@ class _ReflowableReaderScreenState extends State<ReflowableReaderScreen> {
                                                   _turningForward =
                                                       nextPage >= _pageIndex;
                                                   _pageIndex = nextPage;
+                                                  if (_settings.scrollMode ==
+                                                      ReaderScrollMode
+                                                          .verticalScroll) {
+                                                    _pendingVerticalScrollToEnd =
+                                                        false;
+                                                    _pendingVerticalScrollToPage =
+                                                        nextPage;
+                                                    _suppressScrollPageSync =
+                                                        true;
+                                                  }
                                                 });
-                                                if (_scrollController
-                                                        .hasClients &&
-                                                    _settings.scrollMode ==
-                                                        ReaderScrollMode
-                                                            .verticalScroll &&
-                                                    chapter != null) {
-                                                  final sec =
-                                                      _resolveActiveSection(
-                                                    chapter: chapter,
-                                                    pages: _cachedPages,
-                                                    pageIndex: nextPage,
-                                                  );
-                                                  _suppressScrollPageSync = true;
-                                                  WidgetsBinding.instance
-                                                      .addPostFrameCallback(
-                                                    (_) {
-                                                      if (!mounted ||
-                                                          !_scrollController
-                                                              .hasClients) {
-                                                        _suppressScrollPageSync =
-                                                            false;
-                                                        return;
-                                                      }
-                                                      final maxExt =
-                                                          _scrollController
-                                                              .position
-                                                              .maxScrollExtent;
-                                                      if (sec.totalPages > 1 &&
-                                                          maxExt > 0) {
-                                                        final frac = ((nextPage -
-                                                                    sec.sectionStartPage) /
-                                                                (sec.totalPages -
-                                                                    1))
-                                                            .clamp(0.0, 1.0);
-                                                        _scrollController
-                                                            .jumpTo(
-                                                          maxExt * frac,
-                                                        );
-                                                      } else {
-                                                        _scrollController
-                                                            .jumpTo(0);
-                                                      }
-                                                      _suppressScrollPageSync =
-                                                          false;
-                                                    },
-                                                  );
-                                                }
                                                 _persistProgress();
                                               } else {
                                                 _jumpToPosition(v.round());

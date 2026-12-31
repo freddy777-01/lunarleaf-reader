@@ -101,6 +101,12 @@ class _ComicReaderScreenState extends State<ComicReaderScreen> {
       });
       if (_pageController.hasClients) {
         _pageController.jumpToPage(_slotForPage(safeIdx));
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _pageController.hasClients) {
+            _pageController.jumpToPage(_slotForPage(safeIdx));
+          }
+        });
       }
       await _persistProgress();
     } catch (e) {
@@ -187,9 +193,12 @@ class _ComicReaderScreenState extends State<ComicReaderScreen> {
   void _toggleSpreadMode() {
     final nextSpread = !_doublePageSpread;
     final nextSlot = nextSpread ? (_currentPageIndex ~/ 2) : _currentPageIndex;
-    _pageController.dispose();
-    _pageController = PageController(initialPage: nextSlot);
     setState(() => _doublePageSpread = nextSpread);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _pageController.hasClients) {
+        _pageController.jumpToPage(nextSlot);
+      }
+    });
   }
 
   void _cycleFitMode() {

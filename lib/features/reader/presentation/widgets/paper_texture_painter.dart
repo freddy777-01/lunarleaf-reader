@@ -34,23 +34,27 @@ class ReaderBackgroundSurface extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (hasImage)
-            Opacity(
-              opacity: isDark ? 0.22 : 0.35,
-              child: Image.file(
-                File(backgroundImagePath!),
-                fit: BoxFit.cover,
-              ),
-            ),
-          if (texture != PaperTextureType.none)
-            IgnorePointer(
-              child: CustomPaint(
-                painter: _PaperTexturePainter(
-                  texture: texture,
-                  isDark: isDark,
-                ),
-              ),
-            ),
+          // Keep fixed child slots so toggling background images or paper
+          // textures never shifts `child`'s Stack index or resets scroll state.
+          hasImage
+              ? Opacity(
+                  opacity: isDark ? 0.22 : 0.35,
+                  child: Image.file(
+                    File(backgroundImagePath!),
+                    fit: BoxFit.cover,
+                  ),
+                )
+              : const SizedBox.shrink(),
+          texture != PaperTextureType.none
+              ? IgnorePointer(
+                  child: CustomPaint(
+                    painter: _PaperTexturePainter(
+                      texture: texture,
+                      isDark: isDark,
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(),
           child,
         ],
       ),
